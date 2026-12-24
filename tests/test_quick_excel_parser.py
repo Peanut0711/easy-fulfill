@@ -1,6 +1,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from openpyxl import load_workbook
+
 from orders.quick import (
     detect_quick_store,
     parse_coupang_quick_clipboard,
@@ -58,3 +60,21 @@ with TemporaryDirectory() as temp_dir:
         "상품명": "원본", "상품모델": "원본", "배송메세지": None, "비고": "",
     }], "테스트", temp_dir)
     assert output.exists() and output.suffix == ".xlsx"
+
+# 상품명·상품모델은 입력값을 그대로 저장하고, 비어 있을 때만 「전자제품」으로 채운다.
+with TemporaryDirectory() as temp_dir:
+    base = {
+        "주문번호": "", "고객주문처명": "", "수취인명": "김고객", "우편번호": "12345",
+        "수취인 주소": "서울", "수취인 전화번호": "010", "수취인 이동통신": "010",
+        "배송메세지": "", "비고": "",
+    }
+    output = save_invoice_excel([
+        {**base, "상품명": "회전 센서", "상품모델": ""},
+        {**base, "상품명": "", "상품모델": "모델A"},
+        {**base, "상품명": None, "상품모델": "  "},
+    ], "테스트", temp_dir)
+    workbook = load_workbook(output)
+    header, *rows = workbook.active.iter_rows(values_only=True)
+    workbook.close()
+    saved = [(row[header.index("상품명")], row[header.index("상품모델")]) for row in rows]
+    assert saved == [("회전 센서", "전자제품"), ("전자제품", "모델A"), ("전자제품", "전자제품")], saved

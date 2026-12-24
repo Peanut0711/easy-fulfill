@@ -4,6 +4,7 @@
 - 수동 모드에서는 이름·전화번호·기본주소를 다 넣어야 「생성」이 켜지고(빈 칸은 툴팁), 클립보드 모드는 항상 켜짐
 - Ctrl+Enter(탭 안)로 생성, 켜져 있을 때만
 - 「오늘 만든 단건 송장」 목록(오늘 파일만, 최근 것부터, 수취인 표시)
+- 수동 모드에서 입력한 상품명이 엑셀에 그대로 들어가고, 비우면 「전자제품」
 
 MainWindow를 만들어야 하므로 자식 프로세스에서 실행한다.
 """
@@ -26,7 +27,7 @@ def run_scenario():
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     sys.path.insert(0, str(ROOT))
-    from openpyxl import Workbook
+    from openpyxl import Workbook, load_workbook
     from PySide6.QtGui import QShortcut
     from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -105,6 +106,20 @@ def run_scenario():
         window._refresh_quick_today_list()
         result["empty"] = [lst.item(i).text() for i in range(lst.count())]
         result["empty_selectable"] = bool(lst.item(0).flags() & module.Qt.ItemFlag.ItemIsEnabled)
+
+        del window.generate_quick_excel  # 위에서 바꿔 둔 것을 풀고 실제로 엑셀을 만든다
+        ui.comboBox_store_select.setCurrentText("수동")
+        ui.lineEdit_quick_manual_name.setText("홍길동")
+        result["products"] = []
+        for product in ("회전 센서", ""):
+            ui.lineEdit_quick_manual_product.setText(product)
+            window.generate_quick_excel()
+            (path,) = (work / "output").glob("퀵_수동_*.xlsx")
+            workbook = load_workbook(path)
+            header, row = workbook.active.iter_rows(values_only=True)
+            workbook.close()
+            result["products"].append(row[header.index("상품명")])
+            path.unlink()
     print("RESULT " + json.dumps(result, ensure_ascii=False), flush=True)
     os._exit(0)
 
@@ -163,6 +178,9 @@ class QuickInvoiceTabTests(unittest.TestCase):
         self.assertTrue(result["item_paths"][0].startswith("퀵_수동_"))
         self.assertEqual(result["empty"], ["오늘 만든 단건 송장이 없습니다."])
         self.assertFalse(result["empty_selectable"])
+
+    def test_manual_product_name_saved(self):
+        self.assertEqual(scenario()["products"], ["회전 센서", "전자제품"])
 
 
 if __name__ == "__main__":

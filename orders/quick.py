@@ -123,7 +123,9 @@ def save_invoice_excel(invoice_data, filename_prefix: str, output_dir: Path | st
         dataframe["배송메세지"] = dataframe["배송메세지"].fillna("")
     for column in ("상품명", "상품모델"):
         if column in dataframe.columns:
-            dataframe[column] = "전자제품"
+            # 입력한 값은 그대로 두고 빈 칸만 기본값으로 채운다.
+            values = dataframe[column].fillna("").astype(str).str.strip()
+            dataframe[column] = values.where(values != "", "전자제품")
     dataframe = dataframe[INVOICE_COLUMNS]
     with pd.ExcelWriter(output_file, engine="xlsxwriter") as writer:
         dataframe.to_excel(writer, index=False, sheet_name="Sheet1")
